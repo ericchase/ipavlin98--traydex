@@ -16,6 +16,9 @@ pub use settings::{
     TileOutput,
 };
 pub use snapshot::Snapshot;
+// CHANGELOG #3. Add item cache refresh when file on disk is modified.
+use std::collections::HashMap;
+use std::time::SystemTime;
 pub use storage::{Scratch, Storage, id};
 pub use watched::{Watched, list_folder};
 pub use workspaces::{Workspace, WorkspaceId, WorkspaceRemoval};
@@ -346,6 +349,9 @@ pub struct Store {
     workspace_actions: Option<Arc<[u8]>>,
     #[serde(skip)]
     actions_changed: bool,
+// CHANGELOG #3. Add item cache refresh when file on disk is modified.
+    #[serde(skip)]
+    synced_at: HashMap<ItemId, SystemTime>,
 }
 
 pub fn root() -> PathBuf {
@@ -574,6 +580,48 @@ impl Store {
             self.restore(snapshot);
         }
         written
+    }
+
+// CHANGELOG #3. Add item cache refresh when file on disk is modified.
+    pub fn sync_from_disk(&mut self) -> bool {
+        let mut changed = false;
+
+        for item in &mut self.items {
+            if !item.editable() || !self.storage.owned(&item.path) {
+                continue;
+            }
+            let Ok(disk_modified) = std::fs::metadata(&item.path).and_then(|m| m.modified()) else {
+                continue;
+            };
+
+            // Skip reading the file if its timestamp hasn't changed since last sync
+            if self.synced_at.get(&item.id) == Some(&disk_modified) {
+                continue;
+            }
+            self.synced_at.insert(item.id.clone(), disk_modified);
+
+            let Ok(text) = std::fs::read_to_string(&item.path) else {
+                continue;
+            };
+            if item.text.as_deref() == Some(text.as_str()) {
+                continue;
+            }
+
+            if !item.named {
+                item.title = title_of(&text);
+            }
+            if !item.note() {
+                item.kind = kind_of(&text);
+            }
+            item.text = Some(text);
+            changed = true;
+        }
+
+        if changed {
+            self.touch(Unsaved::Soon);
+        }
+
+        changed
     }
 }
 

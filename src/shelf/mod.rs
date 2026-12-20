@@ -447,6 +447,12 @@ impl Shelf {
         self.refresh(cx);
         self.refresh_mentions(cx);
     }
+// CHANGELOG #3. Add item cache refresh when file on disk is modified.
+    pub fn sync_from_disk(&mut self, cx: &mut Context<Self>) {
+        if self.store.sync_from_disk() {
+            self.items_changed(cx);
+        }
+    }
 }
 
 #[cfg(test)]

@@ -18,7 +18,10 @@ pub(super) fn edge_code(left: i32, top: i32, right: i32, bottom: i32, grip: i32,
         _ if near(right, corner) && near(bottom, corner) => HTBOTTOMRIGHT,
         (_, _, true, _) => HTTOP,
         (_, _, _, true) => HTBOTTOM,
-        _ => return None,
+// CHANGELOG #1. Add resizing from side edges.
+        // _ => return None,
+        (true, _, _, _) => HTLEFT,
+        (_, true, _, _) => HTRIGHT,
     };
     Some(code)
 }

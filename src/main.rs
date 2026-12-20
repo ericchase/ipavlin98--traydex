@@ -92,13 +92,20 @@ fn main() {
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: None,
-                kind: WindowKind::PopUp,
-                is_resizable: false,
-                is_minimizable: false,
+// CHANGELOG #4. Set up window as Normal type instead of Popup.
+                // kind: WindowKind::PopUp,
+                // is_resizable: false,
+                // is_minimizable: false,
+                kind: WindowKind::Normal,
+                is_resizable: true,
+                is_minimizable: true,
                 window_min_size: Some(size(px(store::MIN_SIZE.0), px(store::MIN_SIZE.1))),
                 window_background: WindowBackgroundAppearance::Opaque,
-                focus: !hidden,
-                show: false,
+// CHANGELOG #4. Set up window as Normal type instead of Popup.
+                // focus: !hidden,
+                // show: false,
+                focus: true,
+                show: true,
                 inactive_frame_interval: None,
                 ..Default::default()
             },
@@ -116,7 +123,18 @@ fn main() {
                     false
                 });
                 let native = Arc::new(platform::Native);
-                cx.new(|cx| Shelf::new(saved, rx, launch, native.clone(), native, window, cx))
+// CHANGELOG #3. Add item cache refresh when file on disk is modified.
+                // cx.new(|cx| Shelf::new(saved, rx, launch, native.clone(), native, window, cx))
+                cx.new(|cx| {
+                    let shelf = Shelf::new(saved, rx, launch, native.clone(), native, window, cx);
+                    cx.observe_window_activation(window, |this, window, cx| {
+                        if window.is_window_active() {
+                            this.sync_from_disk(cx);
+                        }
+                    })
+                    .detach();
+                    shelf
+                })
             },
         );
         if let Err(error) = result {

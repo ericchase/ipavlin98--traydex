@@ -70,18 +70,25 @@ pub(super) fn attach(hwnd: HWND, hidden: bool) {
             size_of::<BOOL>() as u32,
         );
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &NO_BORDER as *const _ as _, size_of::<u32>() as u32);
+// CHANGELOG #2. Add shadow around window.
+        let shadow = windows::Win32::UI::Controls::MARGINS { cxLeftWidth: 1, cxRightWidth: 1, cyTopHeight: 1, cyBottomHeight: 1 };
+        let _ = DwmExtendFrameIntoClientArea(hwnd, &shadow);
         let _ = SetWindowTextW(hwnd, &HSTRING::from(crate::profile::current().name()));
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
         SetWindowLongPtrW(
             hwnd,
             GWL_STYLE,
-            ((style & WS_VISIBLE.0) | WS_POPUP.0 | WS_CLIPSIBLINGS.0 | WS_CLIPCHILDREN.0) as _,
+// CHANGELOG #4. Set up window as Normal type instead of Popup.
+            // ((style & WS_VISIBLE.0) | WS_POPUP.0 | WS_CLIPSIBLINGS.0 | WS_CLIPCHILDREN.0) as _,
+            ((style & WS_VISIBLE.0) | WS_OVERLAPPEDWINDOW.0 | WS_CLIPSIBLINGS.0 | WS_CLIPCHILDREN.0) as _,
         );
         let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         SetWindowLongPtrW(
             hwnd,
             GWL_EXSTYLE,
-            ((ex_style & !(WS_EX_WINDOWEDGE.0 | WS_EX_DLGMODALFRAME.0 | WS_EX_CLIENTEDGE.0)) | WS_EX_LAYERED.0) as _,
+// CHANGELOG #4. Set up window as Normal type instead of Popup.
+            // ((ex_style & !(WS_EX_WINDOWEDGE.0 | WS_EX_DLGMODALFRAME.0 | WS_EX_CLIENTEDGE.0)) | WS_EX_LAYERED.0) as _,
+            ((ex_style & !(WS_EX_WINDOWEDGE.0 | WS_EX_DLGMODALFRAME.0 | WS_EX_CLIENTEDGE.0 | WS_EX_TOOLWINDOW.0)) | WS_EX_APPWINDOW.0 | WS_EX_LAYERED.0) as _,
         );
         if let Err(error) = SetLayeredWindowAttributes(hwnd, COLORREF(0), u8::MAX, LWA_ALPHA) {
             log::warn!("Couldn't make the window opaque: {error}");
@@ -226,7 +233,9 @@ fn intercept(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
 }
 
 fn is_frame(code: u32) -> bool {
-    matches!(code, HTCAPTION | HTTOP | HTBOTTOM | HTTOPLEFT | HTTOPRIGHT | HTBOTTOMLEFT | HTBOTTOMRIGHT)
+// CHANGELOG #1. Add resizing from side edges.
+    // matches!(code, HTCAPTION | HTTOP | HTBOTTOM | HTTOPLEFT | HTTOPRIGHT | HTBOTTOMLEFT | HTBOTTOMRIGHT)
+    matches!(code, HTCAPTION | HTTOP | HTBOTTOM | HTLEFT | HTRIGHT | HTTOPLEFT | HTTOPRIGHT | HTBOTTOMLEFT | HTBOTTOMRIGHT)
 }
 
 fn hit_test(hwnd: HWND, lp: LPARAM) -> u32 {
@@ -382,7 +391,9 @@ fn default_origin() -> (i32, i32) {
 fn move_client(hwnd: HWND, x: i32, y: i32) {
     let (left, top) = frame_offset(hwnd);
     unsafe {
-        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x - left, y - top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+// CHANGELOG #4. Set up window as Normal type instead of Popup.
+        // let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x - left, y - top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+           let _ = SetWindowPos(hwnd, None, x - left, y - top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED);
     }
 }
 
@@ -476,7 +487,9 @@ pub fn resize(width: f32, height: f32) {
     };
     let width = if target_width < requested { target_width as f32 / scale } else { width };
     unsafe {
-        let _ = SetWindowPos(hwnd, None, x, y, target_width, target_height, SWP_NOZORDER | SWP_NOACTIVATE);
+// CHANGELOG #4. Set up window as Normal type instead of Popup.
+        // let _ = SetWindowPos(hwnd, None, x, y, target_width, target_height, SWP_NOZORDER | SWP_NOACTIVATE);
+        let _ = SetWindowPos(hwnd, None, x, y, target_width, target_height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
     ensure_on_screen(hwnd);
     let origin = client_origin(hwnd);
@@ -487,7 +500,8 @@ pub fn show(activate: bool) {
     let hwnd = panel();
     ensure_on_screen(hwnd);
     unsafe {
-        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+// CHANGELOG #4. Set up window as Normal type instead of Popup.
+        // let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         let _ = ShowWindow(hwnd, if activate { SW_SHOW } else { SW_SHOWNOACTIVATE });
         SendMessageW(hwnd, FORCE_REDRAW, None, None);
         if activate && !SetForegroundWindow(hwnd).as_bool() {
