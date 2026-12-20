@@ -225,6 +225,19 @@ fn register(window: HWND, command: Command, shortcut: Shortcut) -> bool {
 
 fn rebind(window: HWND, command: Command, shortcut: Shortcut) -> bool {
     let previous = HOTKEYS.with_borrow(|hotkeys| hotkeys.get(&command).copied());
+// CHANGELOG #5. Add capability to disable the Show or hide shortcut.
+    if shortcut.is_disabled() {
+        if previous.is_some() {
+            unsafe {
+                let _ = UnregisterHotKey(Some(window), hotkey_id(command));
+            }
+            HOTKEYS.with_borrow_mut(|hotkeys| hotkeys.remove(&command));
+            if command == Command::Toggle {
+                refresh_tip();
+            }
+        }
+        return true;
+    }
     if previous == Some(shortcut) {
         return true;
     }

@@ -11,3 +11,8 @@
 - Shows window in taskbar.
 - Doesn't set window as topmost.
 - Not sure if SWP_FRAMECHANGED is needed.
+
+#### 5. Add capability to disable the Show or hide shortcut.
+
+- In settings, click the `Show or hide` shortcut hotkey visual [Ctrl][Shift][Space].
+- While the GUI displays [Press keys...], press `Backspace` or `Delete` to disable it.

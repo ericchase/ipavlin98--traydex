@@ -427,7 +427,18 @@ impl Shelf {
             field
                 .border_color(transparent_black())
                 .hover(move |s| s.bg(t.hover))
-                .child(kbd(t, &keys))
+// CHANGELOG #5. Add capability to disable the Show or hide shortcut.
+                // .child(kbd(t, &keys))
+                .child(if keys.is_empty() {
+                    div()
+                        .px(rem(space::XS))
+                        .text_size(rem(text::SMALL))
+                        .text_color(t.muted)
+                        .child("—")
+                        .into_any_element()
+                } else {
+                    kbd(t, &keys).into_any_element()
+                })
                 .tooltip(hint(t, tr().shortcut_edit))
         };
         div()

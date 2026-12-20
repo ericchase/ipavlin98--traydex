@@ -224,6 +224,16 @@ impl Shortcut {
         self == Self::plain(VK_ESCAPE)
     }
 
+// CHANGELOG #5. Add capability to disable the Show or hide shortcut.
+    pub fn is_clear(self) -> bool {
+        self == Self::plain(VK_BACK) || self == Self::plain(VK_DELETE)
+    }
+
+// CHANGELOG #5. Add capability to disable the Show or hide shortcut.
+    pub fn is_disabled(self) -> bool {
+        self == Self::default()
+    }
+
     pub fn fits(self, scope: Scope) -> bool {
         match scope {
             Scope::Window => true,
@@ -268,7 +278,9 @@ impl<'de> Deserialize<'de> for Shortcuts {
                 .filter_map(|(command, shortcut)| {
                     let command: Command = serde_json::from_value(serde_json::Value::String(command)).ok()?;
                     let shortcut: Shortcut = serde_json::from_value(shortcut).ok()?;
-                    (command.editable() && shortcut.key != 0).then_some((command, shortcut))
+// CHANGELOG #5. Add capability to disable the Show or hide shortcut.
+                    // (command.editable() && shortcut.key != 0).then_some((command, shortcut))
+                    (command.editable() && (shortcut.key != 0 || shortcut.is_disabled())).then_some((command, shortcut))
                 })
                 .collect(),
         ))
@@ -293,6 +305,10 @@ impl Shortcuts {
     }
 
     pub fn owner(&self, shortcut: Shortcut) -> Option<Command> {
+// CHANGELOG #5. Add capability to disable the Show or hide shortcut.
+        if shortcut.is_disabled() {
+            return None;
+        }
         Command::ALL.into_iter().find(|command| self.get(*command) == shortcut || command.alias() == Some(shortcut))
     }
 
@@ -308,6 +324,8 @@ impl Shortcuts {
             .into_iter()
             .filter(|command| command.scope() == Scope::System)
             .map(|command| (command, self.get(command)))
+// CHANGELOG #5. Add capability to disable the Show or hide shortcut.
+            .filter(|(_, shortcut)| !shortcut.is_disabled())
             .collect()
     }
 }

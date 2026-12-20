@@ -325,6 +325,11 @@ impl Shelf {
         if shortcut.is_cancel() {
             return self.stop_recording(cx);
         }
+// CHANGELOG #5. Add capability to disable the Show or hide shortcut.
+        if shortcut.is_clear() {
+            self.stop_recording(cx);
+            return self.assign(command, Shortcut::default(), cx);
+        }
         if !shortcut.fits(command.scope()) {
             return self.fail(tr().shortcut_needs_modifier, cx);
         }
